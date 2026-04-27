@@ -7,7 +7,6 @@
  */
 
 export interface RevenuePoint {
-  /** ISO date (YYYY-MM-DD) */
   date: string;
   total: number;
   bookings: number;

@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PawIcon } from "@/components/PawIcon";
 import { formatBRL } from "@/lib/format";
@@ -20,9 +20,11 @@ const bookingSchema = z.object({
   petName: z.string().min(1, "Nome do pet é obrigatório"),
   petType: z.string().min(1, "Tipo do pet é obrigatório"),
   notes: z.string().optional(),
-  serviceId: z.string().min(1, "Selecione um serviço"),
+  serviceIds: z.array(z.number()).min(1, "Selecione ao menos um serviço"),
   scheduledAt: z.string().min(1, "Data é obrigatória"),
 });
+
+type BookingFormValues = z.infer<typeof bookingSchema>;
 
 export default function Home() {
   const { data: services, isLoading: loadingServices } = useListServices();
@@ -30,9 +32,9 @@ export default function Home() {
   const createBooking = useCreateBooking();
   const [successData, setSuccessData] = useState<{ whatsappUrl: string } | null>(null);
 
-  const activeServices = services?.filter(s => s.active) || [];
+  const activeServices = services?.filter((s) => s.active) || [];
 
-  const form = useForm<z.infer<typeof bookingSchema>>({
+  const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
       customerName: "",
@@ -40,17 +42,43 @@ export default function Home() {
       petName: "",
       petType: "",
       notes: "",
-      serviceId: "",
+      serviceIds: [],
       scheduledAt: "",
     },
   });
 
-  const onSubmit = (values: z.infer<typeof bookingSchema>) => {
+  const selectedIds = form.watch("serviceIds");
+  const totalPrice = activeServices
+    .filter((s) => selectedIds.includes(s.id))
+    .reduce((sum, s) => sum + s.price, 0);
+  const totalDuration = activeServices
+    .filter((s) => selectedIds.includes(s.id))
+    .reduce((sum, s) => sum + s.durationMinutes, 0);
+
+  const toggleService = (id: number, checked: boolean) => {
+    const current = form.getValues("serviceIds");
+    if (checked) {
+      form.setValue("serviceIds", [...current, id], { shouldValidate: true });
+    } else {
+      form.setValue(
+        "serviceIds",
+        current.filter((x) => x !== id),
+        { shouldValidate: true },
+      );
+    }
+  };
+
+  const onSubmit = (values: BookingFormValues) => {
     createBooking.mutate(
       {
         data: {
-          ...values,
-          serviceId: Number(values.serviceId),
+          customerName: values.customerName,
+          customerPhone: values.customerPhone,
+          petName: values.petName,
+          petType: values.petType,
+          notes: values.notes ?? null,
+          serviceIds: values.serviceIds,
+          scheduledAt: new Date(values.scheduledAt).toISOString(),
         },
       },
       {
@@ -58,7 +86,7 @@ export default function Home() {
           setSuccessData({ whatsappUrl: data.whatsappUrl });
           form.reset();
         },
-      }
+      },
     );
   };
 
@@ -72,9 +100,14 @@ export default function Home() {
             O petshop mais amigável do seu bairro. Cuidamos do seu melhor amigo com muito carinho!
           </p>
           <div className="mt-8 flex gap-4">
-             <Button size="lg" variant="secondary" className="font-bold text-secondary-foreground" onClick={() => document.getElementById("agendar")?.scrollIntoView({ behavior: "smooth" })}>
-               Agendar Agora
-             </Button>
+            <Button
+              size="lg"
+              variant="secondary"
+              className="font-bold text-secondary-foreground"
+              onClick={() => document.getElementById("agendar")?.scrollIntoView({ behavior: "smooth" })}
+            >
+              Agendar Agora
+            </Button>
           </div>
         </div>
       </header>
@@ -87,13 +120,15 @@ export default function Home() {
               <p className="text-muted-foreground mt-2">Escolha o melhor para o seu pet</p>
             </div>
             <Link href="/admin">
-              <Button variant="outline" size="sm">Admin</Button>
+              <Button variant="outline" size="sm">
+                Admin
+              </Button>
             </Link>
           </div>
-          
+
           {loadingServices ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[1, 2, 3].map(i => (
+              {[1, 2, 3].map((i) => (
                 <Card key={i} className="animate-pulse">
                   <div className="h-48 bg-muted rounded-t-lg" />
                   <CardContent className="p-6">
@@ -112,12 +147,15 @@ export default function Home() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {activeServices.map(service => (
-                <Card key={service.id} className="overflow-hidden hover-elevate transition-all border-border shadow-sm">
+              {activeServices.map((service) => (
+                <Card
+                  key={service.id}
+                  className="overflow-hidden hover-elevate transition-all border-border shadow-sm"
+                >
                   {service.imageUrl ? (
-                    <img 
-                      src={`/api/storage${service.imageUrl}`} 
-                      alt={service.name} 
+                    <img
+                      src={`/api/storage${service.imageUrl}`}
+                      alt={service.name}
                       className="w-full h-48 object-cover"
                     />
                   ) : (
@@ -144,7 +182,7 @@ export default function Home() {
             <CardHeader className="bg-primary/5 border-b pb-8">
               <CardTitle className="text-2xl text-center">Agende um Horário</CardTitle>
               <CardDescription className="text-center text-base">
-                Preencha os dados abaixo para solicitar um agendamento.
+                Preencha os dados abaixo e selecione um ou mais serviços.
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-8">
@@ -158,7 +196,7 @@ export default function Home() {
                         <FormItem>
                           <FormLabel>Seu Nome</FormLabel>
                           <FormControl>
-                            <Input placeholder="Ex: Maria Silva" {...field} />
+                            <Input placeholder="Ex: Maria Silva" {...field} data-testid="input-customer-name" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -171,7 +209,7 @@ export default function Home() {
                         <FormItem>
                           <FormLabel>Telefone / WhatsApp</FormLabel>
                           <FormControl>
-                            <Input placeholder="(11) 99999-9999" {...field} />
+                            <Input placeholder="(11) 99999-9999" {...field} data-testid="input-customer-phone" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -184,7 +222,7 @@ export default function Home() {
                         <FormItem>
                           <FormLabel>Nome do Pet</FormLabel>
                           <FormControl>
-                            <Input placeholder="Ex: Rex" {...field} />
+                            <Input placeholder="Ex: Rex" {...field} data-testid="input-pet-name" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -197,7 +235,7 @@ export default function Home() {
                         <FormItem>
                           <FormLabel>Tipo de Pet</FormLabel>
                           <FormControl>
-                            <Input placeholder="Ex: Cachorro, Gato" {...field} />
+                            <Input placeholder="Ex: Cachorro, Gato" {...field} data-testid="input-pet-type" />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -207,25 +245,57 @@ export default function Home() {
 
                   <FormField
                     control={form.control}
-                    name="serviceId"
-                    render={({ field }) => (
+                    name="serviceIds"
+                    render={() => (
                       <FormItem>
-                        <FormLabel>Serviço</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Selecione um serviço" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {activeServices.map(service => (
-                              <SelectItem key={service.id} value={service.id.toString()}>
-                                {service.name} - {formatBRL(service.price)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <FormLabel>Serviços</FormLabel>
+                        <p className="text-sm text-muted-foreground -mt-1">
+                          Selecione um ou mais serviços para o seu pet.
+                        </p>
+                        <div className="space-y-2 mt-2">
+                          {activeServices.map((service) => {
+                            const checked = selectedIds.includes(service.id);
+                            return (
+                              <label
+                                key={service.id}
+                                htmlFor={`svc-${service.id}`}
+                                className={`flex items-center justify-between gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${
+                                  checked
+                                    ? "border-primary bg-primary/5"
+                                    : "border-border hover:bg-muted/40"
+                                }`}
+                                data-testid={`row-service-${service.id}`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <Checkbox
+                                    id={`svc-${service.id}`}
+                                    checked={checked}
+                                    onCheckedChange={(v) => toggleService(service.id, v === true)}
+                                    data-testid={`checkbox-service-${service.id}`}
+                                  />
+                                  <div>
+                                    <div className="font-medium">{service.name}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {service.durationMinutes} min
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="font-semibold text-primary">{formatBRL(service.price)}</div>
+                              </label>
+                            );
+                          })}
+                        </div>
                         <FormMessage />
+                        {selectedIds.length > 0 && (
+                          <div className="mt-3 flex items-center justify-between rounded-md bg-secondary/60 px-3 py-2 text-sm">
+                            <span className="text-muted-foreground">
+                              {selectedIds.length} serviço(s) selecionado(s) — {totalDuration} min
+                            </span>
+                            <span className="font-bold text-foreground" data-testid="text-total-price">
+                              Total: {formatBRL(totalPrice)}
+                            </span>
+                          </div>
+                        )}
                       </FormItem>
                     )}
                   />
@@ -237,7 +307,7 @@ export default function Home() {
                       <FormItem>
                         <FormLabel>Data e Hora</FormLabel>
                         <FormControl>
-                          <Input type="datetime-local" {...field} />
+                          <Input type="datetime-local" {...field} data-testid="input-scheduled-at" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -251,16 +321,20 @@ export default function Home() {
                       <FormItem>
                         <FormLabel>Observações (Opcional)</FormLabel>
                         <FormControl>
-                          <Textarea placeholder="Alguma recomendação especial para o seu pet?" {...field} />
+                          <Textarea
+                            placeholder="Alguma recomendação especial para o seu pet?"
+                            {...field}
+                            data-testid="input-notes"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
 
-                  <Button 
-                    type="submit" 
-                    className="w-full text-lg h-12" 
+                  <Button
+                    type="submit"
+                    className="w-full text-lg h-12"
                     disabled={createBooking.isPending}
                     data-testid="button-submit-booking"
                   >
@@ -289,15 +363,16 @@ export default function Home() {
               Agendamento Solicitado!
             </DialogTitle>
             <DialogDescription className="text-center text-base pt-2">
-              Recebemos sua solicitação de agendamento. Para confirmar, envie uma mensagem para o nosso WhatsApp.
+              Recebemos sua solicitação. Para confirmar, envie uma mensagem para o nosso WhatsApp.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-center mt-6">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               className="w-full font-bold text-base"
+              data-testid="button-send-whatsapp"
               onClick={() => {
-                if (successData) window.open(successData.whatsappUrl, '_blank');
+                if (successData) window.open(successData.whatsappUrl, "_blank");
                 setSuccessData(null);
               }}
             >

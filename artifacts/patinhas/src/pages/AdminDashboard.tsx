@@ -101,7 +101,14 @@ export default function AdminDashboard() {
                       <div>{booking.customerName}</div>
                       <div className="text-xs text-muted-foreground">{booking.petName} ({booking.petType})</div>
                     </TableCell>
-                    <TableCell>{booking.serviceName}</TableCell>
+                    <TableCell>
+                      <div className="space-y-0.5">
+                        {booking.services.map((s) => (
+                          <div key={s.serviceId} className="text-sm">{s.serviceName}</div>
+                        ))}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">{formatBRL(booking.totalPrice)}</div>
+                    </TableCell>
                     <TableCell>
                       <Badge variant={booking.status === 'confirmed' ? 'default' : 'secondary'}>
                         {booking.status === 'confirmed' ? 'Confirmado' : 'Pendente'}

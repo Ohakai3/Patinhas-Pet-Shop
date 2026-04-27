@@ -7,7 +7,6 @@
  */
 
 export interface Settings {
-  /** International phone number (digits only) used for wa.me links */
   whatsappNumber: string;
   shopName: string;
   /** @nullable */

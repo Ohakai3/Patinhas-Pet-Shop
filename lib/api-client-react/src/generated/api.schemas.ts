@@ -48,6 +48,12 @@ export interface UpdateServiceBody {
   active?: boolean;
 }
 
+export interface BookingServiceItem {
+  serviceId: number;
+  serviceName: string;
+  servicePrice: number;
+}
+
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
 
 export const BookingStatus = {
@@ -65,9 +71,8 @@ export interface Booking {
   petType: string;
   /** @nullable */
   notes: string | null;
-  serviceId: number;
-  serviceName: string;
-  servicePrice: number;
+  services: BookingServiceItem[];
+  totalPrice: number;
   scheduledAt: string;
   status: BookingStatus;
   createdAt: string;
@@ -84,7 +89,8 @@ export interface CreateBookingBody {
   petType: string;
   /** @nullable */
   notes?: string | null;
-  serviceId: number;
+  /** @minItems 1 */
+  serviceIds: number[];
   scheduledAt: string;
 }
 
@@ -116,7 +122,6 @@ export interface RevenueSummary {
 }
 
 export interface RevenuePoint {
-  /** ISO date (YYYY-MM-DD) */
   date: string;
   total: number;
   bookings: number;
@@ -140,7 +145,6 @@ export interface DashboardStats {
 }
 
 export interface Settings {
-  /** International phone number (digits only) used for wa.me links */
   whatsappNumber: string;
   shopName: string;
   /** @nullable */

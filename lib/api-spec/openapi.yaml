@@ -403,6 +403,20 @@ components:
         active:
           type: boolean
 
+    BookingServiceItem:
+      type: object
+      properties:
+        serviceId:
+          type: integer
+        serviceName:
+          type: string
+        servicePrice:
+          type: number
+      required:
+        - serviceId
+        - serviceName
+        - servicePrice
+
     Booking:
       type: object
       properties:
@@ -418,11 +432,11 @@ components:
           type: string
         notes:
           type: ["string", "null"]
-        serviceId:
-          type: integer
-        serviceName:
-          type: string
-        servicePrice:
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingServiceItem"
+        totalPrice:
           type: number
         scheduledAt:
           type: string
@@ -440,9 +454,8 @@ components:
         - petName
         - petType
         - notes
-        - serviceId
-        - serviceName
-        - servicePrice
+        - services
+        - totalPrice
         - scheduledAt
         - status
         - createdAt
@@ -464,8 +477,11 @@ components:
           minLength: 1
         notes:
           type: ["string", "null"]
-        serviceId:
-          type: integer
+        serviceIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
         scheduledAt:
           type: string
           format: date-time
@@ -474,7 +490,7 @@ components:
         - customerPhone
         - petName
         - petType
-        - serviceId
+        - serviceIds
         - scheduledAt
 
     BookingCreated:
@@ -520,7 +536,6 @@ components:
       properties:
         date:
           type: string
-          description: ISO date (YYYY-MM-DD)
         total:
           type: number
         bookings:
@@ -580,7 +595,6 @@ components:
       properties:
         whatsappNumber:
           type: string
-          description: International phone number (digits only) used for wa.me links
         shopName:
           type: string
         address:

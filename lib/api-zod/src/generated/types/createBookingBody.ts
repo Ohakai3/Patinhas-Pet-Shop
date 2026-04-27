@@ -17,6 +17,7 @@ export interface CreateBookingBody {
   petType: string;
   /** @nullable */
   notes?: string | null;
-  serviceId: number;
+  /** @minItems 1 */
+  serviceIds: number[];
   scheduledAt: Date;
 }

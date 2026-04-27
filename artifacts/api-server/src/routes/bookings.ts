@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, bookingsTable, servicesTable, settingsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { db, bookingsTable, bookingServicesTable, servicesTable, settingsTable } from "@workspace/db";
+import { eq, desc, inArray } from "drizzle-orm";
 import {
   CreateBookingBody,
   UpdateBookingStatusBody,
@@ -12,7 +12,10 @@ import {
 
 const router: IRouter = Router();
 
-function serializeBooking(row: typeof bookingsTable.$inferSelect) {
+type BookingRow = typeof bookingsTable.$inferSelect;
+type BookingServiceRow = typeof bookingServicesTable.$inferSelect;
+
+function serializeBooking(row: BookingRow, services: BookingServiceRow[]) {
   return {
     id: row.id,
     customerName: row.customerName,
@@ -20,29 +23,47 @@ function serializeBooking(row: typeof bookingsTable.$inferSelect) {
     petName: row.petName,
     petType: row.petType,
     notes: row.notes,
-    serviceId: row.serviceId,
-    serviceName: row.serviceName,
-    servicePrice: Number(row.servicePrice),
+    services: services.map((s) => ({
+      serviceId: s.serviceId,
+      serviceName: s.serviceName,
+      servicePrice: Number(s.servicePrice),
+    })),
+    totalPrice: Number(row.totalPrice),
     scheduledAt: row.scheduledAt.toISOString(),
     status: row.status,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
+async function loadServicesForBookings(bookingIds: number[]): Promise<Map<number, BookingServiceRow[]>> {
+  const map = new Map<number, BookingServiceRow[]>();
+  if (bookingIds.length === 0) return map;
+  const rows = await db
+    .select()
+    .from(bookingServicesTable)
+    .where(inArray(bookingServicesTable.bookingId, bookingIds));
+  for (const r of rows) {
+    const arr = map.get(r.bookingId) ?? [];
+    arr.push(r);
+    map.set(r.bookingId, arr);
+  }
+  return map;
+}
+
 function buildWhatsappUrl(shopNumber: string, booking: ReturnType<typeof serializeBooking>) {
   const digits = (shopNumber || "").replace(/\D/g, "");
   const date = new Date(booking.scheduledAt);
   const dateStr = date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-  const priceStr = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-    booking.servicePrice,
-  );
+  const fmt = (v: number) =>
+    new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
   const lines = [
     "Ola! Novo agendamento na Patinhas:",
     `Cliente: ${booking.customerName}`,
     `Telefone: ${booking.customerPhone}`,
     `Pet: ${booking.petName} (${booking.petType})`,
-    `Servico: ${booking.serviceName}`,
-    `Valor: ${priceStr}`,
+    `Servicos:`,
+    ...booking.services.map((s) => `- ${s.serviceName} (${fmt(s.servicePrice)})`),
+    `Total: ${fmt(booking.totalPrice)}`,
     `Data: ${dateStr}`,
   ];
   if (booking.notes) lines.push(`Obs: ${booking.notes}`);
@@ -67,7 +88,9 @@ router.get("/bookings", async (req, res) => {
         .where(eq(bookingsTable.status, status))
         .orderBy(desc(bookingsTable.scheduledAt))
     : await db.select().from(bookingsTable).orderBy(desc(bookingsTable.scheduledAt));
-  res.json(rows.map(serializeBooking));
+
+  const servicesByBooking = await loadServicesForBookings(rows.map((r) => r.id));
+  res.json(rows.map((r) => serializeBooking(r, servicesByBooking.get(r.id) ?? [])));
 });
 
 router.post("/bookings", async (req, res) => {
@@ -78,29 +101,49 @@ router.post("/bookings", async (req, res) => {
   }
   const data = parse.data;
 
-  const [service] = await db.select().from(servicesTable).where(eq(servicesTable.id, data.serviceId));
-  if (!service) {
-    res.status(400).json({ error: "Service not found" });
+  const services = await db
+    .select()
+    .from(servicesTable)
+    .where(inArray(servicesTable.id, data.serviceIds));
+
+  if (services.length !== data.serviceIds.length) {
+    res.status(400).json({ error: "One or more services not found" });
     return;
   }
 
-  const [row] = await db
-    .insert(bookingsTable)
-    .values({
-      customerName: data.customerName,
-      customerPhone: data.customerPhone,
-      petName: data.petName,
-      petType: data.petType,
-      notes: data.notes ?? null,
-      serviceId: service.id,
-      serviceName: service.name,
-      servicePrice: service.price,
-      scheduledAt: new Date(data.scheduledAt),
-      status: "pending",
-    })
-    .returning();
+  const totalPrice = services.reduce((sum, s) => sum + Number(s.price), 0);
 
-  const booking = serializeBooking(row);
+  const created = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(bookingsTable)
+      .values({
+        customerName: data.customerName,
+        customerPhone: data.customerPhone,
+        petName: data.petName,
+        petType: data.petType,
+        notes: data.notes ?? null,
+        totalPrice: totalPrice.toFixed(2),
+        scheduledAt: new Date(data.scheduledAt),
+        status: "pending",
+      })
+      .returning();
+
+    const serviceRows = await tx
+      .insert(bookingServicesTable)
+      .values(
+        services.map((s) => ({
+          bookingId: row.id,
+          serviceId: s.id,
+          serviceName: s.name,
+          servicePrice: s.price,
+        })),
+      )
+      .returning();
+
+    return { row, serviceRows };
+  });
+
+  const booking = serializeBooking(created.row, created.serviceRows);
 
   const [settings] = await db.select().from(settingsTable).limit(1);
   const whatsappNumber = settings?.whatsappNumber ?? "";
@@ -120,7 +163,11 @@ router.get("/bookings/:id", async (req, res) => {
     res.status(404).json({ error: "Booking not found" });
     return;
   }
-  res.json(serializeBooking(row));
+  const services = await db
+    .select()
+    .from(bookingServicesTable)
+    .where(eq(bookingServicesTable.bookingId, row.id));
+  res.json(serializeBooking(row, services));
 });
 
 router.patch("/bookings/:id", async (req, res) => {
@@ -143,7 +190,11 @@ router.patch("/bookings/:id", async (req, res) => {
     res.status(404).json({ error: "Booking not found" });
     return;
   }
-  res.json(serializeBooking(row));
+  const services = await db
+    .select()
+    .from(bookingServicesTable)
+    .where(eq(bookingServicesTable.bookingId, row.id));
+  res.json(serializeBooking(row, services));
 });
 
 router.delete("/bookings/:id", async (req, res) => {

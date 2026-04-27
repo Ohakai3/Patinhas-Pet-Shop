@@ -114,9 +114,14 @@ export const ListBookingsResponseItem = zod.object({
   petName: zod.string(),
   petType: zod.string(),
   notes: zod.string().nullable(),
-  serviceId: zod.number(),
-  serviceName: zod.string(),
-  servicePrice: zod.number(),
+  services: zod.array(
+    zod.object({
+      serviceId: zod.number(),
+      serviceName: zod.string(),
+      servicePrice: zod.number(),
+    }),
+  ),
+  totalPrice: zod.number(),
   scheduledAt: zod.coerce.date(),
   status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
   createdAt: zod.coerce.date(),
@@ -135,7 +140,7 @@ export const CreateBookingBody = zod.object({
   petName: zod.string().min(1),
   petType: zod.string().min(1),
   notes: zod.string().nullish(),
-  serviceId: zod.number(),
+  serviceIds: zod.array(zod.number()).min(1),
   scheduledAt: zod.coerce.date(),
 });
 
@@ -153,9 +158,14 @@ export const GetBookingResponse = zod.object({
   petName: zod.string(),
   petType: zod.string(),
   notes: zod.string().nullable(),
-  serviceId: zod.number(),
-  serviceName: zod.string(),
-  servicePrice: zod.number(),
+  services: zod.array(
+    zod.object({
+      serviceId: zod.number(),
+      serviceName: zod.string(),
+      servicePrice: zod.number(),
+    }),
+  ),
+  totalPrice: zod.number(),
   scheduledAt: zod.coerce.date(),
   status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
   createdAt: zod.coerce.date(),
@@ -179,9 +189,14 @@ export const UpdateBookingStatusResponse = zod.object({
   petName: zod.string(),
   petType: zod.string(),
   notes: zod.string().nullable(),
-  serviceId: zod.number(),
-  serviceName: zod.string(),
-  servicePrice: zod.number(),
+  services: zod.array(
+    zod.object({
+      serviceId: zod.number(),
+      serviceName: zod.string(),
+      servicePrice: zod.number(),
+    }),
+  ),
+  totalPrice: zod.number(),
   scheduledAt: zod.coerce.date(),
   status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
   createdAt: zod.coerce.date(),
@@ -214,7 +229,7 @@ export const GetRevenueTimeseriesQueryParams = zod.object({
 });
 
 export const GetRevenueTimeseriesResponseItem = zod.object({
-  date: zod.string().describe("ISO date (YYYY-MM-DD)"),
+  date: zod.string(),
   total: zod.number(),
   bookings: zod.number(),
 });
@@ -253,9 +268,14 @@ export const GetDashboardStatsResponse = zod.object({
       petName: zod.string(),
       petType: zod.string(),
       notes: zod.string().nullable(),
-      serviceId: zod.number(),
-      serviceName: zod.string(),
-      servicePrice: zod.number(),
+      services: zod.array(
+        zod.object({
+          serviceId: zod.number(),
+          serviceName: zod.string(),
+          servicePrice: zod.number(),
+        }),
+      ),
+      totalPrice: zod.number(),
       scheduledAt: zod.coerce.date(),
       status: zod.enum(["pending", "confirmed", "completed", "cancelled"]),
       createdAt: zod.coerce.date(),
@@ -267,9 +287,7 @@ export const GetDashboardStatsResponse = zod.object({
  * @summary Get shop settings
  */
 export const GetSettingsResponse = zod.object({
-  whatsappNumber: zod
-    .string()
-    .describe("International phone number (digits only) used for wa.me links"),
+  whatsappNumber: zod.string(),
   shopName: zod.string(),
   address: zod.string().nullable(),
 });
@@ -284,9 +302,7 @@ export const UpdateSettingsBody = zod.object({
 });
 
 export const UpdateSettingsResponse = zod.object({
-  whatsappNumber: zod
-    .string()
-    .describe("International phone number (digits only) used for wa.me links"),
+  whatsappNumber: zod.string(),
   shopName: zod.string(),
   address: zod.string().nullable(),
 });

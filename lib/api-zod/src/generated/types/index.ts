@@ -8,6 +8,7 @@
 
 export * from "./booking";
 export * from "./bookingCreated";
+export * from "./bookingServiceItem";
 export * from "./bookingStatus";
 export * from "./createBookingBody";
 export * from "./createServiceBody";

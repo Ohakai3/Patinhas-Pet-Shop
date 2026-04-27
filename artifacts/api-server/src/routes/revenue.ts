@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, bookingsTable } from "@workspace/db";
-import { and, gte, lte, eq, sql } from "drizzle-orm";
+import { db, bookingsTable, bookingServicesTable } from "@workspace/db";
+import { and, gte, lte, eq, sql, inArray } from "drizzle-orm";
 import { GetRevenueTimeseriesQueryParams } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -31,7 +31,7 @@ function startOfMonth(d: Date): Date {
 async function sumRevenue(from: Date, to: Date): Promise<number> {
   const rows = await db
     .select({
-      total: sql<string>`COALESCE(SUM(${bookingsTable.servicePrice}), 0)`,
+      total: sql<string>`COALESCE(SUM(${bookingsTable.totalPrice}), 0)`,
     })
     .from(bookingsTable)
     .where(
@@ -76,7 +76,7 @@ router.get("/revenue/timeseries", async (req, res) => {
   const rows = await db
     .select({
       date: sql<string>`TO_CHAR(${bookingsTable.scheduledAt}, 'YYYY-MM-DD')`,
-      total: sql<string>`COALESCE(SUM(${bookingsTable.servicePrice}), 0)`,
+      total: sql<string>`COALESCE(SUM(${bookingsTable.totalPrice}), 0)`,
       count: sql<string>`COUNT(*)`,
     })
     .from(bookingsTable)
@@ -104,13 +104,9 @@ router.get("/revenue/by-service", async (_req, res) => {
   const now = new Date();
   const from = startOfMonth(now);
   const to = endOfDay(now);
-  const rows = await db
-    .select({
-      serviceId: bookingsTable.serviceId,
-      serviceName: bookingsTable.serviceName,
-      total: sql<string>`COALESCE(SUM(${bookingsTable.servicePrice}), 0)`,
-      count: sql<string>`COUNT(*)`,
-    })
+
+  const completedIdRows = await db
+    .select({ id: bookingsTable.id })
     .from(bookingsTable)
     .where(
       and(
@@ -118,8 +114,24 @@ router.get("/revenue/by-service", async (_req, res) => {
         gte(bookingsTable.scheduledAt, from),
         lte(bookingsTable.scheduledAt, to),
       ),
-    )
-    .groupBy(bookingsTable.serviceId, bookingsTable.serviceName);
+    );
+  const ids = completedIdRows.map((r) => r.id);
+  if (ids.length === 0) {
+    res.json([]);
+    return;
+  }
+
+  const rows = await db
+    .select({
+      serviceId: bookingServicesTable.serviceId,
+      serviceName: bookingServicesTable.serviceName,
+      total: sql<string>`COALESCE(SUM(${bookingServicesTable.servicePrice}), 0)`,
+      count: sql<string>`COUNT(*)`,
+    })
+    .from(bookingServicesTable)
+    .where(inArray(bookingServicesTable.bookingId, ids))
+    .groupBy(bookingServicesTable.serviceId, bookingServicesTable.serviceName);
+
   res.json(
     rows.map((r) => ({
       serviceId: r.serviceId,
@@ -157,6 +169,20 @@ router.get("/dashboard/stats", async (_req, res) => {
         .limit(8),
     ]);
 
+  const upcomingIds = upcomingRows.map((r) => r.id);
+  const upcomingServicesMap = new Map<number, Array<typeof bookingServicesTable.$inferSelect>>();
+  if (upcomingIds.length > 0) {
+    const svcRows = await db
+      .select()
+      .from(bookingServicesTable)
+      .where(inArray(bookingServicesTable.bookingId, upcomingIds));
+    for (const s of svcRows) {
+      const arr = upcomingServicesMap.get(s.bookingId) ?? [];
+      arr.push(s);
+      upcomingServicesMap.set(s.bookingId, arr);
+    }
+  }
+
   res.json({
     totalServices: Number(allServices[0]?.count ?? 0),
     activeServices: Number(activeServices[0]?.count ?? 0),
@@ -164,20 +190,26 @@ router.get("/dashboard/stats", async (_req, res) => {
     bookingsPending: Number(bookingsPending[0]?.count ?? 0),
     revenueToday,
     revenueMonth,
-    upcoming: upcomingRows.map((row) => ({
-      id: row.id,
-      customerName: row.customerName,
-      customerPhone: row.customerPhone,
-      petName: row.petName,
-      petType: row.petType,
-      notes: row.notes,
-      serviceId: row.serviceId,
-      serviceName: row.serviceName,
-      servicePrice: Number(row.servicePrice),
-      scheduledAt: row.scheduledAt.toISOString(),
-      status: row.status,
-      createdAt: row.createdAt.toISOString(),
-    })),
+    upcoming: upcomingRows.map((row) => {
+      const services = upcomingServicesMap.get(row.id) ?? [];
+      return {
+        id: row.id,
+        customerName: row.customerName,
+        customerPhone: row.customerPhone,
+        petName: row.petName,
+        petType: row.petType,
+        notes: row.notes,
+        services: services.map((s) => ({
+          serviceId: s.serviceId,
+          serviceName: s.serviceName,
+          servicePrice: Number(s.servicePrice),
+        })),
+        totalPrice: Number(row.totalPrice),
+        scheduledAt: row.scheduledAt.toISOString(),
+        status: row.status,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }),
   });
 });
 

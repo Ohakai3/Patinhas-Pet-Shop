@@ -5,6 +5,7 @@
  * Patinhas Petshop API
  * OpenAPI spec version: 0.1.0
  */
+import type { BookingServiceItem } from "./bookingServiceItem";
 import type { BookingStatus } from "./bookingStatus";
 
 export interface Booking {
@@ -15,9 +16,8 @@ export interface Booking {
   petType: string;
   /** @nullable */
   notes: string | null;
-  serviceId: number;
-  serviceName: string;
-  servicePrice: number;
+  services: BookingServiceItem[];
+  totalPrice: number;
   scheduledAt: Date;
   status: BookingStatus;
   createdAt: Date;

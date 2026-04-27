@@ -19,7 +19,7 @@ import { formatBRL } from "@/lib/format";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Service } from "@workspace/api-client-react/src/generated/api.schemas";
+import type { Service } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 

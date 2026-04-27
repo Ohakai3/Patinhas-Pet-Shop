@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatDate, formatBRL } from "@/lib/format";
 import { MessageCircle, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { ListBookingsStatus, UpdateBookingStatusBodyStatus } from "@workspace/api-client-react/src/generated/api.schemas";
+import type { ListBookingsStatus, UpdateBookingStatusBodyStatus } from "@workspace/api-client-react";
 
 export default function AdminBookings() {
   const [filter, setFilter] = useState<string>("all");
@@ -64,10 +64,13 @@ export default function AdminBookings() {
     return <Badge variant={mapped.variant}>{mapped.label}</Badge>;
   };
 
-  const openWhatsApp = (phone: string, customerName: string, serviceName: string, dateStr: string) => {
+  const openWhatsApp = (phone: string, customerName: string, serviceNames: string[], dateStr: string) => {
     const digits = phone.replace(/\D/g, "");
     const formattedDate = formatDate(dateStr);
-    const text = encodeURIComponent(`Olá ${customerName}, confirmando o agendamento de ${serviceName} para ${formattedDate}.`);
+    const servicesList = serviceNames.join(", ");
+    const text = encodeURIComponent(
+      `Olá ${customerName}, confirmando o agendamento de ${servicesList} para ${formattedDate}.`,
+    );
     window.open(`https://wa.me/${digits}?text=${text}`, "_blank");
   };
 
@@ -121,8 +124,16 @@ export default function AdminBookings() {
                     <div className="text-xs text-muted-foreground">{booking.petType}</div>
                   </TableCell>
                   <TableCell>
-                    <div>{booking.serviceName}</div>
-                    <div className="text-xs text-muted-foreground">{formatBRL(booking.servicePrice)}</div>
+                    <div className="space-y-0.5">
+                      {booking.services.map((s) => (
+                        <div key={s.serviceId} className="text-sm">
+                          {s.serviceName}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {booking.services.length} item(ns) · {formatBRL(booking.totalPrice)}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -153,7 +164,7 @@ export default function AdminBookings() {
                         size="icon" 
                         className="text-[#25D366] hover:text-[#128C7E] hover:bg-[#25D366]/10"
                         title="Enviar WhatsApp"
-                        onClick={() => openWhatsApp(booking.customerPhone, booking.customerName, booking.serviceName, booking.scheduledAt)}
+                        onClick={() => openWhatsApp(booking.customerPhone, booking.customerName, booking.services.map((s) => s.serviceName), booking.scheduledAt)}
                       >
                         <MessageCircle className="w-4 h-4" />
                       </Button>
