@@ -1,17 +1,20 @@
 import { Link, useLocation } from "wouter";
 import { PawIcon } from "@/components/PawIcon";
-import { 
-  LayoutDashboard, 
-  Scissors, 
-  CalendarDays, 
-  BarChart3, 
-  Settings, 
+import {
+  LayoutDashboard,
+  Scissors,
+  CalendarDays,
+  BarChart3,
+  Settings,
   ExternalLink,
-  Menu
+  Menu,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { ReactNode } from "react";
+import { clearAdminToken } from "@/lib/adminAuth";
+import { useQueryClient } from "@tanstack/react-query";
 
 const navigation = [
   { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
@@ -22,7 +25,14 @@ const navigation = [
 ];
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+
+  const handleLogout = () => {
+    clearAdminToken();
+    queryClient.clear();
+    setLocation("/admin/login");
+  };
 
   const NavLinks = () => (
     <div className="space-y-1">
@@ -58,13 +68,21 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <nav className="flex-1 px-4 space-y-8">
           <NavLinks />
         </nav>
-        <div className="p-4 border-t border-border">
+        <div className="p-4 border-t border-border space-y-1">
           <Link href="/">
             <div className="flex items-center px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors cursor-pointer">
               <ExternalLink className="mr-3 h-5 w-5" />
               Ver site
             </div>
           </Link>
+          <button
+            onClick={handleLogout}
+            data-testid="button-logout"
+            className="w-full flex items-center px-3 py-2 text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors cursor-pointer"
+          >
+            <LogOut className="mr-3 h-5 w-5" />
+            Sair
+          </button>
         </div>
       </div>
 
@@ -89,13 +107,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
               <nav className="px-4 space-y-1 flex-1">
                 <NavLinks />
               </nav>
-              <div className="p-4 border-t absolute bottom-0 w-full">
+              <div className="p-4 border-t absolute bottom-0 w-full space-y-1">
                 <Link href="/">
                   <div className="flex items-center px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted rounded-md transition-colors cursor-pointer">
                     <ExternalLink className="mr-3 h-5 w-5" />
                     Ver site
                   </div>
                 </Link>
+                <button
+                  onClick={handleLogout}
+                  className="w-full flex items-center px-3 py-2 text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors cursor-pointer"
+                >
+                  <LogOut className="mr-3 h-5 w-5" />
+                  Sair
+                </button>
               </div>
             </SheetContent>
           </Sheet>

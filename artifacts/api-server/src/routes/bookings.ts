@@ -9,6 +9,7 @@ import {
   UpdateBookingStatusParams,
   DeleteBookingParams,
 } from "@workspace/api-zod";
+import { requireAdmin } from "../lib/adminAuth";
 
 const router: IRouter = Router();
 
@@ -74,7 +75,7 @@ function buildWhatsappUrl(shopNumber: string, booking: ReturnType<typeof seriali
   return `https://wa.me/${digits}?text=${text}`;
 }
 
-router.get("/bookings", async (req, res) => {
+router.get("/bookings", requireAdmin, async (req, res) => {
   const parsed = ListBookingsQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid query" });
@@ -152,7 +153,7 @@ router.post("/bookings", async (req, res) => {
   res.status(201).json({ booking, whatsappUrl });
 });
 
-router.get("/bookings/:id", async (req, res) => {
+router.get("/bookings/:id", requireAdmin, async (req, res) => {
   const params = GetBookingParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -170,7 +171,7 @@ router.get("/bookings/:id", async (req, res) => {
   res.json(serializeBooking(row, services));
 });
 
-router.patch("/bookings/:id", async (req, res) => {
+router.patch("/bookings/:id", requireAdmin, async (req, res) => {
   const params = UpdateBookingStatusParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -197,7 +198,7 @@ router.patch("/bookings/:id", async (req, res) => {
   res.json(serializeBooking(row, services));
 });
 
-router.delete("/bookings/:id", async (req, res) => {
+router.delete("/bookings/:id", requireAdmin, async (req, res) => {
   const params = DeleteBookingParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });

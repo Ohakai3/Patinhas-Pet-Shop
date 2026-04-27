@@ -8,6 +8,7 @@ import {
   UpdateServiceParams,
   DeleteServiceParams,
 } from "@workspace/api-zod";
+import { requireAdmin } from "../lib/adminAuth";
 
 const router: IRouter = Router();
 
@@ -29,7 +30,7 @@ router.get("/services", async (_req, res) => {
   res.json(rows.map(serializeService));
 });
 
-router.post("/services", async (req, res) => {
+router.post("/services", requireAdmin, async (req, res) => {
   const parse = CreateServiceBody.safeParse(req.body);
   if (!parse.success) {
     res.status(400).json({ error: "Invalid body", issues: parse.error.flatten() });
@@ -64,7 +65,7 @@ router.get("/services/:id", async (req, res) => {
   res.json(serializeService(row));
 });
 
-router.patch("/services/:id", async (req, res) => {
+router.patch("/services/:id", requireAdmin, async (req, res) => {
   const params = UpdateServiceParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -96,7 +97,7 @@ router.patch("/services/:id", async (req, res) => {
   res.json(serializeService(row));
 });
 
-router.delete("/services/:id", async (req, res) => {
+router.delete("/services/:id", requireAdmin, async (req, res) => {
   const params = DeleteServiceParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });

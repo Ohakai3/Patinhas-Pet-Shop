@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, settingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { UpdateSettingsBody } from "@workspace/api-zod";
+import { requireAdmin } from "../lib/adminAuth";
 
 const router: IRouter = Router();
 
@@ -24,7 +25,7 @@ router.get("/settings", async (_req, res) => {
   });
 });
 
-router.put("/settings", async (req, res) => {
+router.put("/settings", requireAdmin, async (req, res) => {
   const parse = UpdateSettingsBody.safeParse(req.body);
   if (!parse.success) {
     res.status(400).json({ error: "Invalid body", issues: parse.error.flatten() });

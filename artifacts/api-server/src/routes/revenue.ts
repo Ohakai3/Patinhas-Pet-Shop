@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { db, bookingsTable, bookingServicesTable } from "@workspace/db";
 import { and, gte, lte, eq, sql, inArray } from "drizzle-orm";
 import { GetRevenueTimeseriesQueryParams } from "@workspace/api-zod";
+import { requireAdmin } from "../lib/adminAuth";
 
 const router: IRouter = Router();
 
@@ -54,7 +55,7 @@ async function countBookings(from: Date, to: Date, status?: string): Promise<num
   return Number(rows[0]?.count ?? 0);
 }
 
-router.get("/revenue/summary", async (_req, res) => {
+router.get("/revenue/summary", requireAdmin, async (_req, res) => {
   const now = new Date();
   const today = await sumRevenue(startOfDay(now), endOfDay(now));
   const week = await sumRevenue(startOfWeek(now), endOfDay(now));
@@ -62,7 +63,7 @@ router.get("/revenue/summary", async (_req, res) => {
   res.json({ today, thisWeek: week, thisMonth: month, currency: "BRL" });
 });
 
-router.get("/revenue/timeseries", async (req, res) => {
+router.get("/revenue/timeseries", requireAdmin, async (req, res) => {
   const parsed = GetRevenueTimeseriesQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid query" });
@@ -100,7 +101,7 @@ router.get("/revenue/timeseries", async (req, res) => {
   res.json(out);
 });
 
-router.get("/revenue/by-service", async (_req, res) => {
+router.get("/revenue/by-service", requireAdmin, async (_req, res) => {
   const now = new Date();
   const from = startOfMonth(now);
   const to = endOfDay(now);
@@ -142,7 +143,7 @@ router.get("/revenue/by-service", async (_req, res) => {
   );
 });
 
-router.get("/dashboard/stats", async (_req, res) => {
+router.get("/dashboard/stats", requireAdmin, async (_req, res) => {
   const now = new Date();
   const todayStart = startOfDay(now);
   const todayEnd = endOfDay(now);
