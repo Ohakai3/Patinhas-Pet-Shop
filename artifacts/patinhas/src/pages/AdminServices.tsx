@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Label } from "@/components/ui/label";
 import { Plus, Edit2, Trash2, Image as ImageIcon } from "lucide-react";
 import { formatBRL } from "@/lib/format";
 import { useForm } from "react-hook-form";
@@ -288,8 +289,8 @@ export default function AdminServices() {
                 />
               </div>
               
-              <FormItem>
-                <FormLabel>Imagem do Serviço</FormLabel>
+              <div className="space-y-2">
+                <Label>Imagem do Serviço</Label>
                 <div className="flex items-center gap-4">
                   {form.watch("imageUrl") ? (
                     <div className="w-16 h-16 rounded-md overflow-hidden border">
@@ -310,7 +311,7 @@ export default function AdminServices() {
                     {isUploading && <p className="text-xs text-muted-foreground mt-1">Enviando imagem...</p>}
                   </div>
                 </div>
-              </FormItem>
+              </div>
 
               <FormField
                 control={form.control}
