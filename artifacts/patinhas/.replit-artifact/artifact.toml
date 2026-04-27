@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Patinhas Petshop"
+version = "1.0.0"
+id = "artifacts/patinhas"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20792
+
+[services.development]
+run = "pnpm --filter @workspace/patinhas run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/patinhas", "run", "build" ]
+publicDir = "artifacts/patinhas/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20792"
+BASE_PATH = "/"
